@@ -1,12 +1,21 @@
-; The viewer owns presentation only. Authoritative state lives in the C# core.
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
 config_version=5
 
 [application]
+
 config/name="Summer Civilization · Flight Laboratory"
 run/main_scene="res://FlightLab.tscn"
-config/features=PackedStringArray("4.3", "C#", "GL Compatibility")
+config/features=PackedStringArray("4.4", "C#", "GL Compatibility")
 
 [display]
+
 window/size/viewport_width=1440
 window/size/viewport_height=900
 window/size/window_width_override=1440
@@ -14,9 +23,11 @@ window/size/window_height_override=900
 window/stretch/mode="canvas_items"
 
 [dotnet]
+
 project/assembly_name="SummerCivilization.Viewer"
 
 [rendering]
+
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.025, 0.045, 0.075, 1)

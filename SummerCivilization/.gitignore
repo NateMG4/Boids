@@ -5,3 +5,5 @@ artifacts/
 .tools/
 !*.csproj
 !*.sln
+
+/Viewer/*.csproj.old
