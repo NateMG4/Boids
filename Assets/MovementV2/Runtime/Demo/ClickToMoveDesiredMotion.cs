@@ -130,7 +130,7 @@ namespace MovementV2.Demo
 
         private DesiredMotion ComputeDesiredMotion(Vector2 deltaToTarget, float distToTarget)
         {
-            if (distToTarget <= stopRadius && (rb == null || rb.velocity.magnitude <= stopSpeed))
+            if (distToTarget <= stopRadius && (rb == null || rb.linearVelocity.magnitude <= stopSpeed))
             {
                 smoothedThrustDirection = Vector2.zero;
                 currentArrivalState = ArrivalState.Stop;
@@ -149,7 +149,7 @@ namespace MovementV2.Demo
                 ? desiredVelocity
                 : ComputeDesiredThrustDirection(
                     desiredVelocity,
-                    rb.velocity,
+                    rb.linearVelocity,
                     guidanceDirection,
                     progress,
                     correctionBlend,
@@ -158,7 +158,7 @@ namespace MovementV2.Demo
 
             UpdateArrivalState(
                 desiredThrustDirection,
-                rb != null ? rb.velocity : Vector2.zero,
+                rb != null ? rb.linearVelocity : Vector2.zero,
                 desiredVelocity,
                 correctionBlend);
 
@@ -173,7 +173,7 @@ namespace MovementV2.Demo
             float innerBlend,
             out float correctionBlend)
         {
-            Vector2 currentVelocity = rb.velocity;
+            Vector2 currentVelocity = rb.linearVelocity;
             CascadedControlConfig config = runner.GetConfig();
             float approachSpeed = ComputeApproachSpeed(distToTarget, config);
             float radialSpeed = Vector2.Dot(currentVelocity, guidanceDirection);

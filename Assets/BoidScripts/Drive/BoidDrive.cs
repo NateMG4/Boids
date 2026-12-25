@@ -78,7 +78,7 @@ public class PhysicsBoidDrive : MonoBehaviour
         // Simple thrust logic: vector projection onto forward
         // We want to reach desiredVelocity.
         
-        Vector2 currentVelocity = rb.velocity;
+        Vector2 currentVelocity = rb.linearVelocity;
         Vector2 neededDeltaV = desiredVelocity - currentVelocity;
 
         // We can only apply force in the forward direction.
@@ -101,9 +101,9 @@ public class PhysicsBoidDrive : MonoBehaviour
         }
         
         // Cap speed
-        if (rb.velocity.magnitude > agent.stats.maxSpeed)
+        if (rb.linearVelocity.magnitude > agent.stats.maxSpeed)
         {
-            rb.velocity = rb.velocity.normalized * agent.stats.maxSpeed;
+            rb.linearVelocity = rb.linearVelocity.normalized * agent.stats.maxSpeed;
         }
     }
 }

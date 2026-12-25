@@ -22,7 +22,7 @@ namespace MovementV2.UnityAdapters
         public MotionState ReadState()
         {
             float yaw = MotionMath.YawFromTransformUp(transform);
-            Vector2 vWorld = rb.velocity;
+            Vector2 vWorld = rb.linearVelocity;
             float w = rb.angularVelocity * Mathf.Deg2Rad;
 
             Pose2 pose = new Pose2(rb.position, yaw);
@@ -46,9 +46,9 @@ namespace MovementV2.UnityAdapters
                 return;
             }
 
-            if (rb.velocity.sqrMagnitude > maxSpeed * maxSpeed)
+            if (rb.linearVelocity.sqrMagnitude > maxSpeed * maxSpeed)
             {
-                rb.velocity = rb.velocity.normalized * maxSpeed;
+                rb.linearVelocity = rb.linearVelocity.normalized * maxSpeed;
             }
         }
     }

@@ -71,17 +71,17 @@ public class ThrustDrive : BoidDrive
         return 2*(av/torqueStrength);
     }
     float estimatedLinearBreakTime(){
-        return Math.Abs(body.velocity.magnitude) / thrustStrength;
+        return Math.Abs(body.linearVelocity.magnitude) / thrustStrength;
     }
     // Includes time to rotatate to thrusting vector
     float estimatedLinearBreakTime(Vector2 vector){
         float turnTime = estimatedTurnTime(-Vector2.SignedAngle(vector, ThrustUnitVector()));
-        return Math.Abs(body.velocity.magnitude) / thrustStrength;
+        return Math.Abs(body.linearVelocity.magnitude) / thrustStrength;
     }
     Vector2 estimatedLinerBreakDistance(float time){
         float flipTime = estimatedTurnTime(180);
-        float scalar = body.velocity.magnitude*flipTime + time*(body.velocity.magnitude - (.5f)*(thrustStrength)*(time));
-        return body.velocity.normalized*scalar;
+        float scalar = body.linearVelocity.magnitude*flipTime + time*(body.linearVelocity.magnitude - (.5f)*(thrustStrength)*(time));
+        return body.linearVelocity.normalized*scalar;
     }
     Vector2 ThrustUnitVector(float addAngle = 0)
     {

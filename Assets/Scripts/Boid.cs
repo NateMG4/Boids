@@ -161,7 +161,7 @@ public class Boid : MonoBehaviour
         var viewportPosition = Camera.main.WorldToViewportPoint(transform.position);
         Vector3 extents = Camera.main.ViewportToWorldPoint(new Vector3(1, 1, 0));
         var newPosition = transform.position;
-        Vector2 velocity = body.velocity;
+        Vector2 velocity = body.linearVelocity;
         // Debug.DrawLine(new Vector3(0,0,0), transform.position, Color.green);
 
         if (viewportPosition.x >= 1 || viewportPosition.x <= 0)
@@ -195,28 +195,28 @@ public class Boid : MonoBehaviour
         return 2*(av/torqueStrength);
     }
     float estimatedLinearBreakTime(){
-        return math.abs(body.velocity.magnitude) / thrustStrength;
+        return math.abs(body.linearVelocity.magnitude) / thrustStrength;
     }
     // Includes time to rotatate to thrusting vector
     float estimatedLinearBreakTime(Vector2 vector){
         float turnTime = estimatedTurnTime(-Vector2.SignedAngle(vector, ThrustUnitVector()));
-        return math.abs(body.velocity.magnitude) / thrustStrength;
+        return math.abs(body.linearVelocity.magnitude) / thrustStrength;
     }
     Vector2 estimatedLinerBreakDistance(float time){
         flipTime = estimatedTurnTime(180);
-        float scalar = body.velocity.magnitude*flipTime + time*(body.velocity.magnitude - (.5f)*(thrustStrength)*(time));
-        return body.velocity.normalized*scalar;
+        float scalar = body.linearVelocity.magnitude*flipTime + time*(body.linearVelocity.magnitude - (.5f)*(thrustStrength)*(time));
+        return body.linearVelocity.normalized*scalar;
     }
 
 
     void adjustToTargetVector(float vectorMag){
-        Vector2 currentVector = body.velocity;
+        Vector2 currentVector = body.linearVelocity;
         Vector2 thrustVector = ThrustUnitVector()*thrustStrength;   
         Vector2 scaledTargetVector = targetVector.normalized * vectorMag;
         Vector2 desiredVector = scaledTargetVector - currentVector;
 
         if(DrawRays){
-            Debug.DrawRay(body.position, body.velocity, Color.yellow);
+            Debug.DrawRay(body.position, body.linearVelocity, Color.yellow);
             Debug.DrawRay(body.position, desiredVector, Color.green);
             Debug.DrawRay(body.position, scaledTargetVector, Color.blue);
         }
@@ -233,7 +233,7 @@ public class Boid : MonoBehaviour
 
     void moveToSetPoint(){
         // Debug.Log("Adjusting!");
-        Vector2 currentVector = body.velocity;
+        Vector2 currentVector = body.linearVelocity;
         // Vector2 desiredThrust = (targetVector - currentVector).normalized;
         Vector2 thrustVector = ThrustUnitVector()*thrustStrength;        
         Vector2 adjustedTargetVector = targetVector;
@@ -246,7 +246,7 @@ public class Boid : MonoBehaviour
         Vector2 desiredThrustDirection = desiredThrust.normalized;
 
         if(DrawRays){
-            Debug.DrawRay(body.position, body.velocity, Color.yellow);
+            Debug.DrawRay(body.position, body.linearVelocity, Color.yellow);
             Debug.DrawRay(body.position, esitmatedTransformation, Color.blue);
             Debug.DrawRay(body.position + targetVector, desiredThrust * vectorScaler, Color.green);
         }
@@ -262,11 +262,11 @@ public class Boid : MonoBehaviour
                 }
             }
         }
-        else if(targetVector.magnitude < maxDistanceError && body.velocity.magnitude > 0){
-            TurnToVector(-body.velocity);
-            desiredThrustDirection = -body.velocity.normalized;
+        else if(targetVector.magnitude < maxDistanceError && body.linearVelocity.magnitude > 0){
+            TurnToVector(-body.linearVelocity);
+            desiredThrustDirection = -body.linearVelocity.normalized;
             if(Vector2.Dot(desiredThrustDirection, thrustVector.normalized) > thrustError){
-                thrustVector = math.min(thrustStrength, body.velocity.magnitude) * ThrustUnitVector();
+                thrustVector = math.min(thrustStrength, body.linearVelocity.magnitude) * ThrustUnitVector();
                 body.AddForce(thrustVector);
                 if(DrawRays){
                     Debug.DrawRay(body.position, thrustVector*vectorScaler, new Color(255, 127, 0, 1));

@@ -125,7 +125,7 @@ public class Boid_OLD : MonoBehaviour
         torque = -h*torqueStrength;
         body.AddTorque(torque);
 
-        currentVector = body.velocity;
+        currentVector = body.linearVelocity;
         if(drawVel){
             Debug.DrawRay(body.position, currentVector*vectorScaler, Color.yellow);
         }
@@ -156,7 +156,7 @@ public class Boid_OLD : MonoBehaviour
         var viewportPosition = Camera.main.WorldToViewportPoint(transform.position);
         Vector3 extents = Camera.main.ViewportToWorldPoint(new Vector3(1, 1, 0));
         var newPosition = transform.position;
-        Vector2 velocity = body.velocity;
+        Vector2 velocity = body.linearVelocity;
         // Debug.DrawLine(new Vector3(0,0,0), transform.position, Color.green);
 
         if (viewportPosition.x >= 1 || viewportPosition.x <= 0)
@@ -213,7 +213,7 @@ public class Boid_OLD : MonoBehaviour
     public Vector2 desiredThrust;
     void adjustToTargetVector(){
         Debug.Log("Adjusting!");
-        currentVector = body.velocity;
+        currentVector = body.linearVelocity;
         desiredThrust = (targetVector - currentVector).normalized;
         Vector2 thrustVector = ThrustUnitVector()*thrustStrength;        
         turnToVector(desiredThrust);
@@ -249,7 +249,7 @@ public class Boid_OLD : MonoBehaviour
 
     }
     void adjustToTargetVector2(){
-        currentVector = body.velocity;
+        currentVector = body.linearVelocity;
         float xError = targetVector.x - currentVector.x;
         float yError = targetVector.y - currentVector.y;
         
