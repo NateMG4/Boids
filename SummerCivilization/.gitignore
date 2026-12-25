@@ -1,0 +1,7 @@
+**/bin/
+**/obj/
+**/.godot/
+artifacts/
+.tools/
+!*.csproj
+!*.sln

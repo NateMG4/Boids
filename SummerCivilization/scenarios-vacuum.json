@@ -1,0 +1,33 @@
+{
+  "Name": "Vacuum crossing",
+  "Seed": 42,
+  "AgentCount": 100,
+  "TimeStep": 0.016666666666666666,
+  "SectorSize": 240,
+  "SpawnCenter": {
+    "X": -120,
+    "Y": 120
+  },
+  "SpawnSpacing": 9,
+  "Destination": {
+    "X": 150,
+    "Y": 120
+  },
+  "Ship": {
+    "Mass": 1,
+    "Inertia": 1,
+    "MaxThrust": 12,
+    "MaxTorque": 16,
+    "Radius": 1,
+    "CruiseSpeed": 24,
+    "ArrivalRadius": 1,
+    "SensorRadius": 24,
+    "SeparationRadius": 6
+  },
+  "Weights": {
+    "Separation": 1.4,
+    "Alignment": 0.3,
+    "Cohesion": 0.15
+  },
+  "GravitySources": []
+}
