@@ -36,12 +36,20 @@ dotnet run --project SummerCivilization/Runner -c Release -- run --scenario grav
 
 Use the .NET-enabled Godot executable, whose command name may differ. `dotnet publish SummerCivilization/Runner -c Release --self-contained false -p:UseAppHost=false -o SummerCivilization/artifacts/runner` creates a portable framework-dependent distribution. Copy the complete directory to a Linux machine with .NET 8 and run `dotnet SummerCivilization.Runner.dll run`. Linux runtime behavior has not yet been exercised in this workspace.
 
+## Building a small fleet
+
+Import `SummerCivilization/Viewer/project.godot` in Godot 4.3 .NET and press F5. The C# script `FlightLab.cs` builds the controls and ship meshes at runtime. Edit the viewer there and the physical models in `Core/`. The offline launcher above also runs the workspace directly.
+
+The viewer starts with 10 ships. For a custom formation choose 1 ship, pause, select **Add ship** and left-click each additional position. New ships start at rest facing right. Select **Add gravity well** and choose a strength before placing each fixed source. The amber inner ring marks the 15 m softening radius. Press Escape to inspect again. Right-click a shared destination, then Step to apply queued edits or Resume to fly. Changing population, changing environment or pressing Reset clears placements and starts a fresh run.
+
+Switch views during flight or replay. **Flight** shows the selected ship’s trail and vectors. **Clean** hides diagnostics. **Sensors** connects the selected ship to every neighbor currently within sensing range. **Fleet** draws each ship’s current velocity as a one-second displacement. Use Save flight after stepping to include placements in the recording.
+
 ## Viewer controls
 
 | Control | Action |
 | --- | --- |
 | Right-click empty space | Set the shared destination at the next simulation tick |
-| Left-click a ship | Inspect that ship and start its trajectory trail |
+| Left-click a ship in Inspect mode | Inspect that ship and start its trajectory trail |
 | Middle-drag / WASD | Pan |
 | Wheel | Zoom around the pointer |
 | Space / Pause | Pause or resume |

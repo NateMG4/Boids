@@ -4,11 +4,14 @@ public sealed class Simulation
 {
     private ShipState[] ships;
     private ShipState[] next;
-    private readonly Decision[] decisions;
-    private readonly SpatialGrid grid;
+    private Decision[] decisions;
+    private SpatialGrid grid;
     private readonly IBehaviorPolicy policy;
     private readonly IActuatorModel actuators;
-    private readonly IEnvironmentalForce[] fields;
+    private readonly List<IEnvironmentalForce> fields;
+    private readonly List<GravitySource> wells;
+    public IReadOnlyList<GravitySource> Wells { get; }
+    private int scheduledShips;
     private readonly SortedDictionary<long, List<SimulationCommand>> pending = new();
     private readonly List<SimulationCommand> appliedCommands = [];
     private readonly Scenario initial;
@@ -31,8 +34,11 @@ public sealed class Simulation
         initial = scenario with { GravitySources = (GravitySource[])scenario.GravitySources.Clone() };
         this.policy = policy ?? new LocalFlockingPolicy();
         this.actuators = actuators ?? new NewtonianActuators();
-        fields = scenario.GravitySources.Select(s => (IEnvironmentalForce)new SoftenedGravity(s))
-            .Concat(additionalFields ?? []).ToArray();
+        scheduledShips = scenario.AgentCount;
+        wells = new(initial.GravitySources);
+        Wells = wells.AsReadOnly();
+        fields = wells.Select(s => (IEnvironmentalForce)new SoftenedGravity(s))
+            .Concat(additionalFields ?? []).ToList();
         ships = new ShipState[scenario.AgentCount];
         next = new ShipState[ships.Length];
         decisions = new Decision[ships.Length];
@@ -59,10 +65,51 @@ public sealed class Simulation
         {
             case CommandKind.Destination when command.Destination.IsFinite: break;
             case CommandKind.Weights when command.Weights is not null: command.Weights.Validate(); break;
+            case CommandKind.AddShip when command.Position.IsFinite && scheduledShips < 1_000_000:
+                scheduledShips++;
+                break;
+            case CommandKind.AddWell when command.Well is not null:
+                command.Well.Validate();
+                break;
             default: throw new ArgumentException("Invalid simulation command.");
         }
         if (!pending.TryGetValue(command.Tick, out var commands)) pending[command.Tick] = commands = [];
         commands.Add(command);
+    }
+
+    private void ApplyCommands(List<SimulationCommand> commands)
+    {
+        int index = Count;
+        int additions = commands.Count(command => command.Kind == CommandKind.AddShip);
+        if (additions > 0)
+        {
+            // Grow once per tick, even when placing a whole formation while paused.
+            Array.Resize(ref ships, Count + additions);
+            next = new ShipState[Count];
+            Array.Resize(ref decisions, Count);
+            grid = new(Count, Math.Max(Parameters.SensorRadius, Parameters.Radius * 2));
+        }
+        foreach (var command in commands)
+        {
+            switch (command.Kind)
+            {
+                case CommandKind.Destination:
+                    Destination = command.Destination;
+                    break;
+                case CommandKind.Weights:
+                    Weights = command.Weights!;
+                    break;
+                case CommandKind.AddShip:
+                    ships[index] = new(index, command.Position, default, 0, 0);
+                    index++;
+                    break;
+                case CommandKind.AddWell:
+                    wells.Add(command.Well!);
+                    fields.Add(new SoftenedGravity(command.Well!));
+                    break;
+            }
+            appliedCommands.Add(command);
+        }
     }
 
     public void Advance(int ticks = 1)
@@ -71,12 +118,7 @@ public sealed class Simulation
         for (int step = 0; step < ticks; step++)
         {
             if (pending.Remove(Tick, out var commands))
-                foreach (var command in commands)
-                {
-                    if (command.Kind == CommandKind.Destination) Destination = command.Destination;
-                    else Weights = command.Weights!;
-                    appliedCommands.Add(command);
-                }
+                ApplyCommands(commands);
             grid.Build(ships);
             for (int i = 0; i < ships.Length; i++)
             {

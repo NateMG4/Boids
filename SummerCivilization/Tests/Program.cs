@@ -107,6 +107,27 @@ Run("Replay matches irregular viewer tick batches and snapshot reads", () =>
     Equal(StateFingerprint.Compute(viewer), StateFingerprint.Compute(replay));
     Check(viewer.Ships.SequenceEqual(replay.Ships), "Replay state differs.");
 });
+Run("Workspace placements share a tick and replay with live gravity", () =>
+{
+    var lab = new Simulation(Scenario.Vacuum with { AgentCount = 1 });
+    lab.Enqueue(new(0, CommandKind.AddShip, Position: new(10, 20)));
+    lab.Enqueue(new(0, CommandKind.AddShip, Position: new(20, 20)));
+    lab.Enqueue(new(0, CommandKind.AddWell, Well: new GravitySource(new(50, 20))));
+    Equal(lab.Count, 1);
+    Equal(lab.Wells.Count, 0);
+    lab.Advance();
+    Equal(lab.Count, 3);
+    Equal(lab.Ships[2].Id, 2);
+    Equal(lab.Wells.Count, 1);
+    Check(lab.Decisions[1].Gravity.X > 0, "New well must affect new ships immediately.");
+    Check(lab.Decisions[1].Neighbors == 1, "New ships must sense one another.");
+    lab.Advance(60);
+    var replay = Simulation.Replay(lab.Recording());
+    replay.Advance(61);
+    Equal(StateFingerprint.Compute(lab), StateFingerprint.Compute(replay));
+    Throws(() => lab.Enqueue(new(lab.Tick, CommandKind.AddWell)));
+    Throws(() => lab.Enqueue(new(lab.Tick, CommandKind.AddShip, Position: new(double.NaN, 0))));
+});
 Run("Commands apply only at tick boundaries and reject malformed input", () =>
 {
     var s = new Simulation(Scenario.Vacuum);

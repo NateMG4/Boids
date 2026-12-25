@@ -6,7 +6,7 @@ using V = SummerCivilization.Core.Vec2;
 public partial class FlightLab : Node2D
 {
     private readonly Color ink = new("d9e9f2"), muted = new("7e98ac"), teal = new("57e3bb"), amber = new("ffbf69");
-    private Simulation simulation = new(Scenario.Vacuum);
+    private Simulation simulation = new(Scenario.Vacuum with { AgentCount = 10 });
     private MultiMesh batch = null!;
     private Camera2D camera = null!;
     private Label telemetry = null!, inspector = null!, status = null!, modeLabel = null!, clockLabel = null!;
@@ -14,7 +14,13 @@ public partial class FlightLab : Node2D
     private OptionButton scenarioPicker = null!, populationPicker = null!;
     private HSlider separation = null!, alignment = null!, cohesion = null!;
     private readonly Queue<Vector2> trail = new();
-    private bool paused, overlays = true, syncing;
+    private bool paused, syncing;
+    private enum Tool { Inspect, Ship, Well }
+    private enum ViewMode { Flight, Clean, Sensors, Velocity }
+    private OptionButton toolPicker = null!, viewPicker = null!, strengthPicker = null!;
+    private readonly List<Vector2> placements = new();
+    private Tool ActiveTool => (Tool)toolPicker.Selected;
+    private ViewMode View => (ViewMode)viewPicker.Selected;
     private int selected, frames;
     private double requestedSpeed = 1, accumulated, metricsElapsed, lastTime, wallElapsed;
     private double measuredSpeed;
@@ -47,7 +53,9 @@ public partial class FlightLab : Node2D
             Directory.CreateDirectory(smokeDirectory);
             recordingPath = Path.Combine(smokeDirectory, "viewer-recording.json");
             scenarioPicker.Select(1);
-            Reset(Scenario.Gravity);
+            Reset(Scenario.Gravity with { AgentCount = populationPicker.GetSelectedId() });
+            simulation.Enqueue(new(0, CommandKind.AddShip, Position: new V(-95, 120)));
+            simulation.Enqueue(new(30, CommandKind.AddWell, Well: new GravitySource(new V(30, 80))));
             simulation.Enqueue(new(12, CommandKind.Destination, new V(100, 110)));
             simulation.Enqueue(new(103, CommandKind.Weights, Weights: new(2, 0.5, 0.1)));
         }
@@ -96,12 +104,33 @@ public partial class FlightLab : Node2D
         scenarioPicker = new OptionButton(); scenarioPicker.AddItem("Vacuum crossing"); scenarioPicker.AddItem("Gravity crossing");
         scenarioPicker.ItemSelected += _ => Restart(); column.AddChild(scenarioPicker);
         populationPicker = new OptionButton();
-        foreach (int count in new[] { 100, 1000, 10000 }) populationPicker.AddItem($"{count:N0} ships", count);
+        foreach (int count in new[] { 1, 2, 5, 10, 20, 50, 100, 1000, 10000 }) populationPicker.AddItem($"{count:N0} ships", count);
+        populationPicker.Select(populationPicker.GetItemIndex(10));
         populationPicker.ItemSelected += _ => Restart(); column.AddChild(populationPicker);
         var transport = new HBoxContainer(); column.AddChild(transport);
         pauseButton = MakeButton("Pause", TogglePause); transport.AddChild(pauseButton);
         transport.AddChild(MakeButton("Step", () => { SetPaused(true); Step(); }));
         transport.AddChild(MakeButton("Reset", Restart));
+        column.AddChild(Text("WORKSPACE", 12, teal));
+        toolPicker = new OptionButton();
+        toolPicker.AddItem("Inspect ship");
+        toolPicker.AddItem("Add ship");
+        toolPicker.AddItem("Add gravity well");
+        column.AddChild(toolPicker);
+        strengthPicker = new OptionButton { Visible = false };
+        strengthPicker.AddItem("Weak · 500", 500);
+        strengthPicker.AddItem("Standard · 2,500", 2500);
+        strengthPicker.AddItem("Strong · 10,000", 10000);
+        strengthPicker.Select(1);
+        column.AddChild(strengthPicker);
+        toolPicker.ItemSelected += _ => strengthPicker.Visible = ActiveTool == Tool.Well;
+        viewPicker = new OptionButton();
+        viewPicker.AddItem("Flight · trail and forces");
+        viewPicker.AddItem("Clean · ships and target");
+        viewPicker.AddItem("Sensors · nearby ships");
+        viewPicker.AddItem("Fleet · velocity vectors");
+        column.AddChild(viewPicker);
+        column.AddChild(new HSeparator());
         column.AddChild(Text("SIMULATION SPEED", 12, muted));
         var speed = new OptionButton();
         foreach (string value in new[] { "1× real time", "5× requested", "20× requested", "As fast as possible" }) speed.AddItem(value);
@@ -116,8 +145,6 @@ public partial class FlightLab : Node2D
         var behaviors = new HBoxContainer(); column.AddChild(behaviors);
         behaviors.AddChild(MakeButton("Guidance only", () => SetWeights(BehaviorWeights.GuidanceOnly)));
         behaviors.AddChild(MakeButton("Flocking", () => SetWeights(new())));
-        var overlay = new CheckButton { Text = "Trajectory & forces", ButtonPressed = true };
-        overlay.Toggled += value => overlays = value; column.AddChild(overlay);
         column.AddChild(new HSeparator());
         inspector = Text("", 13, ink); inspector.CustomMinimumSize = new(0, 118); column.AddChild(inspector);
         var recordings = new HBoxContainer(); column.AddChild(recordings);
@@ -129,7 +156,7 @@ public partial class FlightLab : Node2D
         root.AddChild(top);
         modeLabel = Text("", 14, teal); top.AddChild(modeLabel);
         telemetry = Text("", 16, ink); top.AddChild(telemetry);
-        var help = Text("RIGHT CLICK  destination     LEFT CLICK  inspect     MIDDLE DRAG / WASD  pan     WHEEL  zoom     SPACE  pause", 13, muted);
+        var help = Text("RIGHT CLICK  destination     LEFT CLICK  use tool     ESC  inspect     MIDDLE DRAG / WASD  pan     WHEEL  zoom     SPACE  pause", 13, muted);
         help.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft);
         help.OffsetLeft = 350; help.OffsetTop = -38; help.OffsetRight = 1420; help.OffsetBottom = -12;
         root.AddChild(help);
@@ -181,6 +208,9 @@ public partial class FlightLab : Node2D
     private void Reset(Scenario scenario)
     {
         simulation = new(scenario); replay = null; batch.InstanceCount = simulation.Count;
+        placements.Clear();
+        toolPicker.Select(0);
+        strengthPicker.Hide();
         selected = 0; trail.Clear(); accumulated = 0; wallElapsed = 0; lastTime = 0; measuredSpeed = 0;
         float zoom = simulation.Count > 1000 ? 0.65f : simulation.Count > 100 ? 1.5f : 2.8f;
         camera.Zoom = new(zoom, zoom); camera.Position = new(-35, 120);
@@ -195,6 +225,8 @@ public partial class FlightLab : Node2D
         if (replay is not null && simulation.Tick >= replay.EndTick) { SetPaused(true); return; }
         var previousWeights = simulation.Weights;
         simulation.Advance();
+        placements.Clear();
+        if (batch.InstanceCount != simulation.Count) batch.InstanceCount = simulation.Count;
         if (replay is not null || simulation.Weights != previousWeights)
         {
             syncing = true;
@@ -252,7 +284,7 @@ public partial class FlightLab : Node2D
     private void RefreshMetrics()
     {
         var metrics = simulation.Measure();
-        modeLabel.Text = $"{simulation.InitialScenario.Name.ToUpperInvariant()}    /    SEED {simulation.InitialScenario.Seed}    /    {(replay is null ? "LIVE EXPERIMENT" : "RECORDED FLIGHT")}";
+        modeLabel.Text = $"{simulation.Wells.Count} WELLS    /    {simulation.InitialScenario.Name.ToUpperInvariant()}    /    {(replay is null ? "LIVE EXPERIMENT" : "RECORDED FLIGHT")}";
         telemetry.Text = $"{simulation.Count:N0} ships     {metrics.MeanArrivalError:F1} m arrival error     {metrics.VelocityAlignment:F2} alignment\n{metrics.MeanNeighborDistance:F1} m neighbor distance     {metrics.OverlapPairs:N0} overlap pairs     {System.Environment.WorkingSet / 1048576:N0} MB process";
         clockLabel.Text = $"{simulation.Time:F1} s elapsed  ·  {measuredSpeed:F2}× achieved\n{measuredSpeed / simulation.TimeStep:F0} ticks/s  ·  tick {simulation.Tick:N0}";
     }
@@ -267,6 +299,11 @@ public partial class FlightLab : Node2D
 
     public override void _UnhandledInput(InputEvent input)
     {
+        if (input is InputEventKey { Pressed: true, PhysicalKeycode: Key.Escape })
+        {
+            toolPicker.Select(0);
+            strengthPicker.Hide();
+        }
         if (input is InputEventKey key && key.Pressed && !key.Echo && key.PhysicalKeycode == Key.Space) TogglePause();
         if (input is InputEventMouseMotion motion && (motion.ButtonMask & MouseButtonMask.Middle) != 0)
             camera.Position -= motion.Relative / camera.Zoom;
@@ -285,7 +322,21 @@ public partial class FlightLab : Node2D
         }
         if (mouse.ButtonIndex == MouseButton.Left)
         {
-            var point = GetGlobalMousePosition(); double nearest = 400 / (camera.Zoom.X * camera.Zoom.X); int found = -1;
+            var point = GetGlobalMousePosition();
+            if (ActiveTool != Tool.Inspect)
+            {
+                if (replay is not null) { status.Text = "Reset to edit a replay."; return; }
+                var position = new V(point.X, point.Y);
+                if (ActiveTool == Tool.Ship)
+                    simulation.Enqueue(new(simulation.Tick, CommandKind.AddShip, Position: position));
+                else
+                    simulation.Enqueue(new(simulation.Tick, CommandKind.AddWell,
+                        Well: new GravitySource(position, strengthPicker.GetSelectedId())));
+                placements.Add(point);
+                status.Text = paused ? "Step or resume to apply placements." : "Placed in simulation.";
+                return;
+            }
+            double nearest = 400 / (camera.Zoom.X * camera.Zoom.X); int found = -1;
             foreach (var ship in simulation.Ships)
             {
                 double distance = (ship.Position - new V(point.X, point.Y)).LengthSquared;
@@ -308,7 +359,15 @@ public partial class FlightLab : Node2D
         }
         for (double y = Math.Floor(bounds.Position.Y / sectorSize) * sectorSize; y < bounds.End.Y; y += sectorSize)
             DrawLine(new(bounds.Position.X, (float)y), new(bounds.End.X, (float)y), new("26384a"), width);
-        foreach (var source in simulation.InitialScenario.GravitySources)
+        foreach (var placement in placements)
+            DrawArc(placement, 7 * width, 0, Mathf.Tau, 24, Colors.White, width);
+        if (ActiveTool != Tool.Inspect && replay is null)
+        {
+            var cursor = GetGlobalMousePosition();
+            bool well = ActiveTool == Tool.Well;
+            DrawArc(cursor, well ? 15 : 4, 0, Mathf.Tau, 48, well ? amber : teal, width);
+        }
+        foreach (var source in simulation.Wells)
         {
             var position = ToGodot(source.Position);
             DrawCircle(position, (float)source.Softening, new Color(1, 0.65f, 0.3f, 0.08f));
@@ -322,7 +381,26 @@ public partial class FlightLab : Node2D
         DrawLine(destination + Vector2.Up * 8, destination + Vector2.Down * 8, teal, width);
         var ship = simulation.Ships[selected]; var point = ToGodot(ship.Position);
         DrawArc(point, 4, 0, Mathf.Tau, 24, Colors.White, width);
-        if (!overlays) return;
+        if (View == ViewMode.Clean) return;
+        if (View == ViewMode.Sensors)
+        {
+            float radius = (float)simulation.Parameters.SensorRadius;
+            DrawCircle(point, radius, new Color(0.3f, 0.9f, 0.8f, 0.07f));
+            DrawArc(point, radius, 0, Mathf.Tau, 64, teal, width);
+            foreach (var other in simulation.Ships)
+            {
+                if (other.Id != selected && (other.Position - ship.Position).LengthSquared <= radius * radius)
+                    DrawLine(point, ToGodot(other.Position), teal, width);
+            }
+            return;
+        }
+        if (View == ViewMode.Velocity)
+        {
+            foreach (var other in simulation.Ships)
+                if (other.Velocity.LengthSquared > 0)
+                    DrawLine(ToGodot(other.Position), ToGodot(other.Position + other.Velocity), teal, width);
+            return;
+        }
         if (trail.Count > 1) DrawPolyline(trail.ToArray(), new Color(0.5f, 0.7f, 0.95f, 0.5f), width, true);
         var decision = simulation.Decisions[selected];
         DrawLine(point, point + ToGodot(ship.Velocity), new("85b7e4"), width * 1.5f);

@@ -96,8 +96,9 @@ public sealed record Scenario
     }
 }
 
-public enum CommandKind { Destination, Weights }
-public sealed record SimulationCommand(long Tick, CommandKind Kind, Vec2 Destination = default, BehaviorWeights? Weights = null);
+public enum CommandKind { Destination, Weights, AddShip, AddWell }
+public sealed record SimulationCommand(long Tick, CommandKind Kind, Vec2 Destination = default, BehaviorWeights? Weights = null,
+    Vec2 Position = default, GravitySource? Well = null);
 public sealed record ExperimentRecording(Scenario Scenario, SimulationCommand[] Commands, long EndTick);
 public sealed record ObservationSnapshot(long Tick, Vec2 Destination, BehaviorWeights Weights, ShipState[] Ships, Decision[] Decisions);
 
